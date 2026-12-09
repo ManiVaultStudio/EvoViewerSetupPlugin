@@ -12,9 +12,8 @@ namespace EvoViewerSetup
 {
 bool requiredPluginsAvailable()
 {
-    static const std::array<const char*, 6> requiredKinds{
+    static const std::array<const char*, 5> requiredKinds{
         "Scatterplot View",
-        "XSC Cluster Rank",
         "XSCGeneDetect",
         "XSCPhyTVu",
         "ChartLegend View",
@@ -25,7 +24,8 @@ bool requiredPluginsAvailable()
         if (!mv::plugins().getPluginFactory(QString::fromUtf8(kind)))
             return false;
 
-    return true;
+    return mv::plugins().getPluginFactory(QStringLiteral("Cross-Species Comparison Cluster Rank View")) ||
+        mv::plugins().getPluginFactory(QStringLiteral("XSC Cluster Rank"));
 }
 
 bool requiredTreeDatasetsAvailable()

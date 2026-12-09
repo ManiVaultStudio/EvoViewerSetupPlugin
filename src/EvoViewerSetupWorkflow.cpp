@@ -92,6 +92,15 @@ WidgetAction* findUniqueActionByTitle(ViewPlugin* plugin, const QString& title)
 }
 
 constexpr auto configuredViewsProperty = "EvoViewerSetupViewIds";
+constexpr auto currentClusterRankKind = "Cross-Species Comparison Cluster Rank View";
+constexpr auto legacyClusterRankKind = "XSC Cluster Rank";
+
+const char* clusterRankViewKind()
+{
+    return mv::plugins().getPluginFactory(QString::fromUtf8(currentClusterRankKind))
+        ? currentClusterRankKind
+        : legacyClusterRankKind;
+}
 
 ViewPlugin* findConfiguredView(const char* kind, const QStringList& configuredIds)
 {
@@ -375,7 +384,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
     // Completed views belong to the workspace and survive the setup panel.
     const QPointer<Workspace> workspace(mv::workspaces().getCurrentWorkspace());
     const auto configuredIds = workspace ? workspace->property(configuredViewsProperty).toStringList() : QStringList{};
-    QPointer<ViewPlugin> cluster = findConfiguredView("XSC Cluster Rank", configuredIds);
+    QPointer<ViewPlugin> cluster = findConfiguredView(clusterRankViewKind(), configuredIds);
     QPointer<ViewPlugin> scatter = findConfiguredView("Scatterplot View", configuredIds);
     QPointer<ViewPlugin> legend = findConfiguredView("ChartLegend View", configuredIds);
     QPointer<ViewPlugin> genes = findConfiguredView("XSCGeneDetect", configuredIds);
@@ -416,7 +425,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
 
     QStringList failures;
     if (!cluster)
-        cluster = findOrCreateView({ "XSC Cluster Rank", "Cluster Hierarchy View", nullptr, DockAreaFlag::Right }, failures);
+        cluster = findOrCreateView({ clusterRankViewKind(), "Cluster Hierarchy View", nullptr, DockAreaFlag::Right }, failures);
     if (!setup)
         return;
     if (!scatter)
