@@ -587,7 +587,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
         { "Species Names", "Species Names" },
         { "Main Points", "Main Points Dataset" },
         { "Low Dim Embedding", "Embedding Dataset" },
-        { "Current hierarchy calculation status.", "Status color" },
+        { "Status Changed", "Status color" },
         { "Cluster Order", "Cluster Order Hierarchy" },
         { "Right Clicked Cluster", "Right Clicked Cluster" },
         { "Top Selected Hierarchy Status", "Top Selected Hierarchy Status" },
