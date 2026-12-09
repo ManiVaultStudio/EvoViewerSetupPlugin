@@ -57,7 +57,7 @@ mv::Datasets eligibleMainPointDatasets()
 
         std::size_t clusterChildren = 0;
         bool hasPointChild = false;
-        for (const auto& child : mainPoints->getChildren()) {
+        for (const auto& child : mainPoints->getChildren(mv::DataTypes{}, false)) {
             if (!child.isValid())
                 continue;
 
