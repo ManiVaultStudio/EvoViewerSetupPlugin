@@ -3,6 +3,16 @@
 #include "EvoViewerSetupPlugin.h"
 #include "TiledStorageTrialResults.h"
 
+#if __has_include(<PointData/storage/tiled/PointDataTiledStorage.h>) && \
+    __has_include(<PointData/storage/tiled/TiledPointsStorageBackend.h>) && \
+    __has_include(<PointData/storage/tiled/TiledStorageBackendConfigurationAction.h>)
+#define EVO_VIEWER_HAS_TILED_STORAGE_API 1
+#else
+#define EVO_VIEWER_HAS_TILED_STORAGE_API 0
+#endif
+
+#if EVO_VIEWER_HAS_TILED_STORAGE_API
+
 #include <AbstractPluginManager.h>
 #include <AbstractProjectManager.h>
 #include <AbstractTaskManager.h>
@@ -1325,3 +1335,10 @@ void EvoViewerSetupPlugin::initializeExperiments()
         experiment->setHidden(!experiment->isHidden());
     });
 }
+#else
+void EvoViewerSetupPlugin::initializeExperiments()
+{
+    // Older core builds exposed the experimental tiled-storage API here.
+    // Keep the setup plugin buildable when that optional core API is absent.
+}
+#endif
