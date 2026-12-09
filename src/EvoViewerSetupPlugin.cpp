@@ -111,9 +111,10 @@ void EvoViewerSetupPluginFactory::updateAvailability()
         !project->getAllowedPluginsOnlyAction().isChecked() ||
         project->getAllowedPluginsAction().getStrings().contains(getKind());
 
-    const bool setupAvailable = allowedByProject && EvoViewerSetup::requiredPluginsAvailable() &&
-        EvoViewerSetup::requiredTreeDatasetsAvailable() &&
-        !EvoViewerSetup::eligibleMainPointDatasets().isEmpty();
+    // Keep the launcher visible before project datasets finish loading. The
+    // setup workflow validates its inputs when opened and remains available
+    // for retry once the required datasets are present.
+    const bool setupAvailable = allowedByProject && EvoViewerSetup::requiredPluginsAvailable();
 
     setAllowPluginCreationFromStandardGui(setupAvailable);
 }
