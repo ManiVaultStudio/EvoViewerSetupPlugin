@@ -31,7 +31,7 @@ Datasets directChildrenOfType(const Dataset<>& parent, const DataType& type)
     if (!parent.isValid())
         return matches;
 
-    for (const auto& dataset : parent->getChildren()) {
+    for (const auto& dataset : parent->getChildren(mv::DataTypes{}, false)) {
         if (dataset.isValid() && dataset->getDataType() == type)
             matches << dataset;
     }

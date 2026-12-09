@@ -1,7 +1,5 @@
 #include "EvoViewerSetupPlugin.h"
 
-#include "EvoViewerSetupRequirements.h"
-
 #include <AbstractDataManager.h>
 #include <Application.h>
 #include <AbstractPluginManager.h>
@@ -111,9 +109,10 @@ void EvoViewerSetupPluginFactory::updateAvailability()
         !project->getAllowedPluginsOnlyAction().isChecked() ||
         project->getAllowedPluginsAction().getStrings().contains(getKind());
 
-    const bool setupAvailable = allowedByProject && EvoViewerSetup::requiredPluginsAvailable() &&
-        EvoViewerSetup::requiredTreeDatasetsAvailable() &&
-        !EvoViewerSetup::eligibleMainPointDatasets().isEmpty();
+    // Keep the launcher discoverable even when the project data is incomplete.
+    // setupWorkspace() performs the runtime checks and leaves the plugin open
+    // so setup can be retried after the required datasets are available.
+    const bool setupAvailable = allowedByProject;
 
     setAllowPluginCreationFromStandardGui(setupAvailable);
 }

@@ -8,6 +8,7 @@
 #include <Project.h>
 #include <Workspace.h>
 #include <Plugin.h>
+#include <AbstractPluginManager.h>
 #include <actions/ColorAction.h>
 #include <actions/DecimalAction.h>
 #include <actions/DatasetPickerAction.h>
@@ -92,6 +93,15 @@ WidgetAction* findUniqueActionByTitle(ViewPlugin* plugin, const QString& title)
 }
 
 constexpr auto configuredViewsProperty = "EvoViewerSetupViewIds";
+constexpr auto currentClusterRankKind = "Cross-Species Comparison Cluster Rank View";
+constexpr auto legacyClusterRankKind = "XSC Cluster Rank";
+
+const char* clusterRankViewKind()
+{
+    return mv::plugins().getPluginFactory(QString::fromUtf8(currentClusterRankKind))
+        ? currentClusterRankKind
+        : legacyClusterRankKind;
+}
 
 ViewPlugin* findConfiguredView(const char* kind, const QStringList& configuredIds)
 {
@@ -375,7 +385,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
     // Completed views belong to the workspace and survive the setup panel.
     const QPointer<Workspace> workspace(mv::workspaces().getCurrentWorkspace());
     const auto configuredIds = workspace ? workspace->property(configuredViewsProperty).toStringList() : QStringList{};
-    QPointer<ViewPlugin> cluster = findConfiguredView("XSC Cluster Rank", configuredIds);
+    QPointer<ViewPlugin> cluster = findConfiguredView(clusterRankViewKind(), configuredIds);
     QPointer<ViewPlugin> scatter = findConfiguredView("Scatterplot View", configuredIds);
     QPointer<ViewPlugin> legend = findConfiguredView("ChartLegend View", configuredIds);
     QPointer<ViewPlugin> genes = findConfiguredView("XSCGeneDetect", configuredIds);
@@ -416,7 +426,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
 
     QStringList failures;
     if (!cluster)
-        cluster = findOrCreateView({ "XSC Cluster Rank", "Cluster Hierarchy View", nullptr, DockAreaFlag::Right }, failures);
+        cluster = findOrCreateView({ clusterRankViewKind(), "Cluster Hierarchy View", nullptr, DockAreaFlag::Right }, failures);
     if (!setup)
         return;
     if (!scatter)
@@ -578,22 +588,35 @@ void EvoViewerSetupPlugin::setupWorkspace()
         { "Species Names", "Species Names" },
         { "Main Points", "Main Points Dataset" },
         { "Low Dim Embedding", "Embedding Dataset" },
-        { "Current hierarchy calculation status.", "Status color" },
+        { "Status Changed", "Status color" },
         { "Cluster Order", "Cluster Order Hierarchy" },
         { "Right Clicked Cluster", "Right Clicked Cluster" },
         { "Top Selected Hierarchy Status", "Top Selected Hierarchy Status" },
         { "Clear Right Clicked Cluster", "Clear Right Clicked Cluster" }
     }};
     QMap<QString, WidgetAction*> clusterActions;
+    const auto findClusterAction = [clusterView](const char* name) -> WidgetAction* {
+        QStringList names{ QString::fromUtf8(name) };
+        if (names.first() == QStringLiteral("Status Changed"))
+            names << QStringLiteral("Current hierarchy calculation status.");
+
+        for (const auto& actionName : names) {
+            auto* action = findActionByPaths(clusterView, {
+                QStringLiteral("XSC Cluster Rank Settings/%1").arg(actionName),
+                QStringLiteral("XSCClusterRankPlugin Settings/%1").arg(actionName),
+                QStringLiteral("Linking Options/%1").arg(actionName),
+                QStringLiteral("XSCClusterRankPlugin Settings/Linking Options/%1").arg(actionName)
+            });
+            if (!action)
+                action = findUniqueActionByTitle(clusterView, actionName);
+            if (action)
+                return action;
+        }
+
+        return nullptr;
+    };
     for (const auto& link : clusterLinks) {
-        auto* privateAction = findActionByPaths(clusterView, {
-            QStringLiteral("XSC Cluster Rank Settings/%1").arg(QString::fromUtf8(link.first)),
-            QStringLiteral("XSCClusterRankPlugin Settings/%1").arg(QString::fromUtf8(link.first)),
-            QStringLiteral("Linking Options/%1").arg(QString::fromUtf8(link.first)),
-            QStringLiteral("XSCClusterRankPlugin Settings/Linking Options/%1").arg(QString::fromUtf8(link.first))
-        });
-        if (!privateAction)
-            privateAction = findUniqueActionByTitle(clusterView, QString::fromUtf8(link.first));
+        auto* privateAction = findClusterAction(link.first);
         if (privateAction)
             clusterActions.insert(QString::fromUtf8(link.first), privateAction);
         else
@@ -620,14 +643,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
             QStringLiteral("XSCPhyTVuPlugin Chart/Linker Options/Selected Leaf Values")
         }), geneActions.value(QStringLiteral("Leaves Explorer Options")));
         for (const auto& link : clusterLinks) {
-            auto* privateAction = findActionByPaths(clusterView, {
-                QStringLiteral("XSC Cluster Rank Settings/%1").arg(QString::fromUtf8(link.first)),
-                QStringLiteral("XSCClusterRankPlugin Settings/%1").arg(QString::fromUtf8(link.first)),
-                QStringLiteral("Linking Options/%1").arg(QString::fromUtf8(link.first)),
-                QStringLiteral("XSCClusterRankPlugin Settings/Linking Options/%1").arg(QString::fromUtf8(link.first))
-            });
-            if (!privateAction)
-                privateAction = findUniqueActionByTitle(clusterView, QString::fromUtf8(link.first));
+            auto* privateAction = findClusterAction(link.first);
             if (privateAction)
                 clusterActions.insert(QString::fromUtf8(link.first), privateAction);
             requiredLinksReady &= connectToPublishedAction(privateAction,
@@ -660,8 +676,14 @@ void EvoViewerSetupPlugin::setupWorkspace()
             publishAction(scatterSelectionColor, QStringLiteral("EvoViewer:Scatterplot:SelectionColor")) &&
             connectToPublishedAction(legendSelectionColor, scatterSelectionColor);
         if (colorLinked && selectionColorLinked) {
+            getVisibleAction().setChecked(false);
             finishStudioMode();
             _setupStarted = false;
+            const QPointer<EvoViewerSetupPlugin> setup(this);
+            QTimer::singleShot(0, QCoreApplication::instance(), [setup]() {
+                if (setup)
+                    mv::plugins().destroyPlugin(setup);
+            });
         } else
             fail(QStringLiteral("could not restore all Scatterplot and Legend View connections"));
         return;
@@ -691,15 +713,23 @@ void EvoViewerSetupPlugin::setupWorkspace()
     auto* scatterPosition = findActionByPaths<DatasetPickerAction>(scatter, {
         QStringLiteral("Settings/Datasets/Position")
     });
+    auto* scatterRenderMode = findActionByPaths<OptionAction>(scatter, {
+        QStringLiteral("Settings/Render Mode")
+    });
     auto* scatterPointSize = findActionByPaths<DecimalAction>(scatter, {
         QStringLiteral("Settings/Plot/Point/Point size/Point size"),
         QStringLiteral("Settings/Plot/Point size/Point size")
+    });
+    auto* scatterPointSizeSource = findActionByPaths<OptionAction>(scatter, {
+        QStringLiteral("Settings/Plot/Point/Point size/Point size source/Source"),
+        QStringLiteral("Settings/Plot/Point size/Point size source/Source")
     });
     auto* legendTitle = findActionByPaths<StringAction>(legend, {
         QStringLiteral("ChartLegendViewPlugin Chart/Color Options/Chart Title")
     });
     if (!phyReferenceTree || !phySpeciesDataset || !phyTraitDataset ||
-        !scatterPosition || !scatterColor || !scatterSelectionColor || !scatterPointSize ||
+        !scatterPosition || !scatterRenderMode || !scatterPointSize || !scatterPointSizeSource ||
+        !scatterColor || !scatterSelectionColor ||
         !legendClusters || !legendSelectionColor || !legendTitle) {
         fail(QStringLiteral("required view actions unavailable"));
         return;
@@ -741,8 +771,17 @@ void EvoViewerSetupPlugin::setupWorkspace()
 
     // Match the scatterplot and legend datasets to the selections the user just made.
     datasetsApplied &= setDataset(scatterPosition, choices.scatterEmbedding);
+    if (!scatterRenderMode->getOptions().contains(QStringLiteral("Scatter"))) {
+        fail(QStringLiteral("scatterplot Scatter render mode was not found"));
+        return;
+    }
+    scatterRenderMode->setCurrentText(QStringLiteral("Scatter"));
+    // The Scatterplot exposes point size as the nested magnitude DecimalAction
+    // inside its private ScalarAction. Use a constant source for a consistent
+    // 3 px point size even when an existing view had a dataset-based size source.
+    scatterPointSizeSource->setCurrentIndex(0);
+    scatterPointSize->setValue(3.0f);
     datasetsApplied &= setDataset(scatterColor, choices.bottomClusters);
-    scatterPointSize->setValue(3.0);
     datasetsApplied &= publishAction(scatterColor, QStringLiteral("EvoViewer:Scatterplot:ColorDataset"));
     if (!datasetsApplied) {
         qWarning() << "EvoViewer setup: one or more selected datasets could not be applied.";
@@ -897,9 +936,13 @@ void EvoViewerSetupPlugin::setupWorkspace()
             }
             if (!setup)
                 return;
-            QTimer::singleShot(0, setup, [workspace, cluster, scatter, legend, genes, tree, tutorial]() {
+            QTimer::singleShot(0, setup, [setup, workspace, cluster, scatter, legend, genes, tree, tutorial]() {
                 if (workspace && workspace == mv::workspaces().getCurrentWorkspace())
                     applyEvoViewerSplitSizes(mv::workspaces().getWidget(), cluster, scatter, legend, genes, tree, tutorial);
+                QTimer::singleShot(0, QCoreApplication::instance(), [setup]() {
+                    if (setup)
+                        mv::plugins().destroyPlugin(setup);
+                });
             });
         });
     });
