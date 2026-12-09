@@ -8,7 +8,9 @@
 #include <Project.h>
 #include <Workspace.h>
 #include <Plugin.h>
+#include <AbstractPluginManager.h>
 #include <actions/ColorAction.h>
+#include <actions/DecimalAction.h>
 #include <actions/DatasetPickerAction.h>
 #include <actions/OptionAction.h>
 #include <actions/OptionsAction.h>
@@ -674,8 +676,14 @@ void EvoViewerSetupPlugin::setupWorkspace()
             publishAction(scatterSelectionColor, QStringLiteral("EvoViewer:Scatterplot:SelectionColor")) &&
             connectToPublishedAction(legendSelectionColor, scatterSelectionColor);
         if (colorLinked && selectionColorLinked) {
+            getVisibleAction().setChecked(false);
             finishStudioMode();
             _setupStarted = false;
+            const QPointer<EvoViewerSetupPlugin> setup(this);
+            QTimer::singleShot(0, QCoreApplication::instance(), [setup]() {
+                if (setup)
+                    mv::plugins().destroyPlugin(setup);
+            });
         } else
             fail(QStringLiteral("could not restore all Scatterplot and Legend View connections"));
         return;
@@ -705,11 +713,23 @@ void EvoViewerSetupPlugin::setupWorkspace()
     auto* scatterPosition = findActionByPaths<DatasetPickerAction>(scatter, {
         QStringLiteral("Settings/Datasets/Position")
     });
+    auto* scatterRenderMode = findActionByPaths<OptionAction>(scatter, {
+        QStringLiteral("Settings/Render Mode")
+    });
+    auto* scatterPointSize = findActionByPaths<DecimalAction>(scatter, {
+        QStringLiteral("Settings/Plot/Point/Point size/Point size"),
+        QStringLiteral("Settings/Plot/Point size/Point size")
+    });
+    auto* scatterPointSizeSource = findActionByPaths<OptionAction>(scatter, {
+        QStringLiteral("Settings/Plot/Point/Point size/Point size source/Source"),
+        QStringLiteral("Settings/Plot/Point size/Point size source/Source")
+    });
     auto* legendTitle = findActionByPaths<StringAction>(legend, {
         QStringLiteral("ChartLegendViewPlugin Chart/Color Options/Chart Title")
     });
     if (!phyReferenceTree || !phySpeciesDataset || !phyTraitDataset ||
-        !scatterPosition || !scatterColor || !scatterSelectionColor ||
+        !scatterPosition || !scatterRenderMode || !scatterPointSize || !scatterPointSizeSource ||
+        !scatterColor || !scatterSelectionColor ||
         !legendClusters || !legendSelectionColor || !legendTitle) {
         fail(QStringLiteral("required view actions unavailable"));
         return;
@@ -751,6 +771,16 @@ void EvoViewerSetupPlugin::setupWorkspace()
 
     // Match the scatterplot and legend datasets to the selections the user just made.
     datasetsApplied &= setDataset(scatterPosition, choices.scatterEmbedding);
+    if (!scatterRenderMode->getOptions().contains(QStringLiteral("Scatter"))) {
+        fail(QStringLiteral("scatterplot Scatter render mode was not found"));
+        return;
+    }
+    scatterRenderMode->setCurrentText(QStringLiteral("Scatter"));
+    // The Scatterplot exposes point size as the nested magnitude DecimalAction
+    // inside its private ScalarAction. Use a constant source for a consistent
+    // 3 px point size even when an existing view had a dataset-based size source.
+    scatterPointSizeSource->setCurrentIndex(0);
+    scatterPointSize->setValue(3.0f);
     datasetsApplied &= setDataset(scatterColor, choices.bottomClusters);
     datasetsApplied &= publishAction(scatterColor, QStringLiteral("EvoViewer:Scatterplot:ColorDataset"));
     if (!datasetsApplied) {
@@ -906,9 +936,13 @@ void EvoViewerSetupPlugin::setupWorkspace()
             }
             if (!setup)
                 return;
-            QTimer::singleShot(0, setup, [workspace, cluster, scatter, legend, genes, tree, tutorial]() {
+            QTimer::singleShot(0, setup, [setup, workspace, cluster, scatter, legend, genes, tree, tutorial]() {
                 if (workspace && workspace == mv::workspaces().getCurrentWorkspace())
                     applyEvoViewerSplitSizes(mv::workspaces().getWidget(), cluster, scatter, legend, genes, tree, tutorial);
+                QTimer::singleShot(0, QCoreApplication::instance(), [setup]() {
+                    if (setup)
+                        mv::plugins().destroyPlugin(setup);
+                });
             });
         });
     });
