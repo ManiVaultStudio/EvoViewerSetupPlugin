@@ -3,6 +3,10 @@
 #include "EvoViewerSetupPlugin.h"
 #include "TiledStorageTrialResults.h"
 
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+
 #if __has_include(<PointData/storage/tiled/PointDataTiledStorage.h>) && \
     __has_include(<PointData/storage/tiled/TiledPointsStorageBackend.h>) && \
     __has_include(<PointData/storage/tiled/TiledStorageBackendConfigurationAction.h>)
@@ -1338,7 +1342,16 @@ void EvoViewerSetupPlugin::initializeExperiments()
 #else
 void EvoViewerSetupPlugin::initializeExperiments()
 {
-    // Older core builds exposed the experimental tiled-storage API here.
-    // Keep the setup plugin buildable when that optional core API is absent.
+    auto* layout = new QVBoxLayout(&getWidget());
+    auto* message = new QLabel(
+        tr("Tiled storage benchmarking is unavailable with this core build. "
+           "EvoViewer workspace setup is still available using the current dataset API."),
+        &getWidget());
+    message->setWordWrap(true);
+    layout->addWidget(message);
+
+    auto* setup = new QPushButton(tr("Set up EvoViewer workspace"), &getWidget());
+    layout->addWidget(setup);
+    connect(setup, &QPushButton::clicked, this, [this]() { setupWorkspace(); });
 }
 #endif
