@@ -388,7 +388,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
         !EvoViewerSetup::requiredTreeDatasetsAvailable() ||
         EvoViewerSetup::eligibleMainPointDatasets().isEmpty())) {
         qWarning() << "EvoViewer setup: required plugins or datasets are missing.";
-        getVisibleAction().setChecked(false);
+        _setupStarted = false;
         return;
     }
 
@@ -402,16 +402,16 @@ void EvoViewerSetupPlugin::setupWorkspace()
         return;
     if (!studioModeEnabled) {
         _setupProject.clear();
+        _setupStarted = false;
         qWarning() << "EvoViewer setup: could not enable Studio Mode.";
-        getVisibleAction().setChecked(false);
         return;
     }
     const auto fail = [setup](const QString& reason) {
         qWarning() << "EvoViewer setup:" << reason;
-        if (setup)
+        if (setup) {
+            setup->_setupStarted = false;
             setup->finishStudioMode();
-        if (setup)
-            setup->getVisibleAction().setChecked(false);
+        }
     };
 
     QStringList failures;
@@ -659,9 +659,10 @@ void EvoViewerSetupPlugin::setupWorkspace()
         const bool selectionColorLinked = scatterSelectionColor && legendSelectionColor &&
             publishAction(scatterSelectionColor, QStringLiteral("EvoViewer:Scatterplot:SelectionColor")) &&
             connectToPublishedAction(legendSelectionColor, scatterSelectionColor);
-        if (colorLinked && selectionColorLinked)
+        if (colorLinked && selectionColorLinked) {
             finishStudioMode();
-        else
+            _setupStarted = false;
+        } else
             fail(QStringLiteral("could not restore all Scatterplot and Legend View connections"));
         return;
     }
@@ -882,6 +883,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
             if (!setup)
                 return;
             setup->finishStudioMode();
+            setup->_setupStarted = false;
             if (workspace && workspace == mv::workspaces().getCurrentWorkspace()) {
                 workspace->getLockingAction().getLockedAction().setChecked(true);
                 if (workspace && !workspace->getLockingAction().getLockedAction().isChecked())
