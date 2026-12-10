@@ -109,3 +109,21 @@ ManiVault view creation, action linking, and dataset selection are performed on 
 ## Failure handling
 
 Setup checks for required plugin factories, eligible main point data, an `XSCTree` dataset, and an `XSCTreeMeta` dataset before it becomes available. Missing views or actions are written to the application log, and the setup view closes without destroying the view instance. A failed step does not open the tutorial as though setup succeeded.
+
+## Build and test
+
+This plugin is built from the source workspace with ManiVault Core and its declared Qt and data-plugin dependencies. Enable the workspace test option to build its GoogleTest suite and register it with CTest.
+
+```powershell
+cmake -S source -B build -DMV_BUILD_TESTING=ON
+cmake --build build --config Release --target EvoViewerSetupPlugin
+ctest --test-dir build -R EvoViewerSetupPluginStreamingApiGTest --output-on-failure
+```
+
+The streaming API contract test checks row-major view layout, row stride, and payload lifetime.
+
+Run `cmake --build build --target lint_streaming_api` to check that requested plugin sources do not use legacy random-access point reads. The workspace `.clang-format` file defines the C++ formatting policy.
+
+## License
+
+This project is distributed under the GNU Lesser General Public License, version 3. See [LICENSE](LICENSE).
