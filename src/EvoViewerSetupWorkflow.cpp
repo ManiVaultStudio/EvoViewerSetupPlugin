@@ -658,6 +658,18 @@ void EvoViewerSetupPlugin::setupWorkspace()
     auto* scatterColor = findActionByPaths<DatasetPickerAction>(scatter, {
         QStringLiteral("Settings/Datasets/Color")
     });
+    auto* scatterColorMap = findActionByPaths<OptionAction>(scatter, {
+        QStringLiteral("Settings/Coloring/1D Color map/Current color map")
+    });
+    if (!scatterColorMap) {
+        fail(QStringLiteral("scatterplot 1D color map action was not found"));
+        return;
+    }
+    scatterColorMap->setCurrentText(QStringLiteral("Viridis"));
+    if (scatterColorMap->getCurrentText() != QStringLiteral("Viridis")) {
+        fail(QStringLiteral("scatterplot Viridis color map could not be selected"));
+        return;
+    }
     auto* scatterSelectionColor = findActionByPaths<ColorAction>(scatter, {
         QStringLiteral("Settings/Selection/Point Selection/Overlay color"),
         QStringLiteral("Settings/Selection/Point Selection/Color")
@@ -873,7 +885,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
             return;
         }
         QStringList ignoredFailures;
-        const QPointer<ViewPlugin> tutorial = findOrCreateView({ "Tutorial", "", nullptr, DockAreaFlag::Right }, ignoredFailures);
+        const QPointer<ViewPlugin> tutorial = findOrCreateView({ "Tutorial", "Tutorial", nullptr, DockAreaFlag::Right }, ignoredFailures);
 
         hideSystemView(QStringLiteral("Data properties"));
         hideSystemView(QStringLiteral("Data hierarchy"));
@@ -929,6 +941,7 @@ void EvoViewerSetupPlugin::setupWorkspace()
                     qWarning() << "EvoViewer setup: workspace layout could not be locked.";
             }
             if (tutorial) {
+                tutorial->getLockingAction().getLockedAction().setChecked(false);
                 auto allowTutorialClose = [tutorial]() { tutorial->getMayCloseAction().setChecked(true); };
                 QObject::connect(&tutorial->getLockingAction().getLockedAction(), &ToggleAction::toggled,
                         tutorial, allowTutorialClose);
