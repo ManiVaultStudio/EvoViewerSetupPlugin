@@ -27,7 +27,6 @@ void guardScatterplotPositionDuringRestore(mv::plugin::Plugin* plugin)
         return;
 
     // Scatterplot restores cluster colors synchronously after the position
-    // picker. A derived embedding can already have points while its source
     // still has zero rows, leaving Scatterplot with an empty color buffer.
     const auto hasUsableSource = [](mv::Dataset<mv::DatasetImpl> dataset) {
         if (!dataset.isValid() || dataset->getDataType() != PointType)
